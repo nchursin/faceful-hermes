@@ -42,6 +42,17 @@ hermes://plugin/install?repo=nchursin/faceful-hermes
 
 The exact folder name matters because Hermes requires a disk plugin's directory to match its `id`.
 
+## Change a profile avatar
+
+1. Open **Faces** from the Hermes sidebar. You can also press `⌘K` / `Ctrl+K` and run **Faces: manage profile avatars**.
+2. Find the profile you want to edit. The `default` profile is listed too. If profiles with the same name come from different connections, use the connection label below the name to choose the right one.
+3. Select **Choose image** and pick a PNG, JPEG, or WebP file no larger than 2 MB.
+4. Wait for the success notification. The preview updates immediately after Hermes stores the image in that profile's canonical server-side assets.
+
+To change an existing avatar, select **Replace** and choose another image. To return a profile to its generated initial, select **Remove**.
+
+The avatar belongs to the selected profile, not to this plugin's local settings. Other Hermes clients and surfaces that support canonical profile avatars can therefore use the same image.
+
 ## Compatibility
 
 Faceful Hermes requires a Hermes Desktop/runtime combination that provides:
