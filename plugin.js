@@ -35,8 +35,24 @@ function profileName(profile) {
   return String(profile?.name || profile || 'default')
 }
 
+function compatibilityError() {
+  return new Error(
+    'This Hermes backend does not support profile avatar management. Update the Hermes runtime, then restart Desktop. Faceful Hermes will not use the unsafe profileRoutes fallback.'
+  )
+}
+
+async function requestProfileRpc(method, params) {
+  try {
+    return await host.request(method, params)
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : String(cause)
+    if (/unknown method:\s*profiles\./i.test(message)) throw compatibilityError()
+    throw cause
+  }
+}
+
 export async function fetchAvatar(profile) {
-  const result = await host.request('profiles.get_asset', {
+  const result = await requestProfileRpc('profiles.get_asset', {
     asset: 'avatar',
     name: profileName(profile)
   })
@@ -45,7 +61,7 @@ export async function fetchAvatar(profile) {
 }
 
 export async function storeAvatar(profile, data) {
-  return host.request('profiles.set_asset', {
+  return requestProfileRpc('profiles.set_asset', {
     asset: 'avatar',
     data,
     name: profileName(profile)
@@ -53,7 +69,7 @@ export async function storeAvatar(profile, data) {
 }
 
 export async function removeAvatar(profile) {
-  return host.request('profiles.set_asset', {
+  return requestProfileRpc('profiles.set_asset', {
     asset: 'avatar',
     clear: true,
     name: profileName(profile)
@@ -72,14 +88,15 @@ export async function readAvatarDataUrl(file) {
 }
 
 export async function loadProfileFaces() {
-  const result = await host.request('profiles.list', { include_sessions: false })
+  const result = await requestProfileRpc('profiles.list', { include_sessions: false })
   const profiles = normalizeProfiles(result?.profiles)
 
   return Promise.all(
     profiles.map(async profile => {
       try {
         return { ...profile, avatar: await fetchAvatar(profile) }
-      } catch {
+      } catch (cause) {
+        if (cause instanceof Error && cause.message.startsWith('This Hermes backend does not support')) throw cause
         return { ...profile, avatar: null }
       }
     })

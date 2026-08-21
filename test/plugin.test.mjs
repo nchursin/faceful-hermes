@@ -74,6 +74,27 @@ test('loading faces never calls profileRoutes or mutates the Desktop roster path
   ])
 })
 
+test('an older backend fails closed instead of falling back to profileRoutes', async () => {
+  let profileRoutesCalls = 0
+  const { namespace } = await loadPlugin({
+    host: {
+      async profileRoutes() {
+        profileRoutesCalls += 1
+        return []
+      },
+      async request() {
+        throw new Error('unknown method: profiles.list')
+      }
+    }
+  })
+
+  await assert.rejects(
+    namespace.loadProfileFaces(),
+    /backend does not support profile avatar management.*Update the Hermes runtime/i
+  )
+  assert.equal(profileRoutesCalls, 0)
+})
+
 test('plugin registers a Faces page, sidebar row, and command', async () => {
   const { namespace } = await loadPlugin()
   const contributions = []

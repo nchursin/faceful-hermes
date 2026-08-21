@@ -64,6 +64,8 @@ Faceful Hermes requires a Hermes Desktop/runtime combination that provides:
 
 These APIs are feature requirements rather than a guessed version number. Hermes moves quickly enough without us adding numerology.
 
+On an older backend, Faces fails closed with a compatibility error. It does **not** fall back to `host.profileRoutes()`, because that SDK path can refresh the shared Desktop profile roster and hide profiles from the rail. Update through **Settings → About → Update now** or run **Update Hermes** from the command palette, restart Desktop, and try again.
+
 ## Current Hermes limitation
 
 Hermes already consumes canonical profile avatars in some places, including inter-agent delivery notices. The public Desktop Plugin SDK does **not currently expose a contribution area for the core profile rail/avatar slot**. Faceful Hermes therefore manages the canonical images but does not monkey-patch the profile rail DOM.
