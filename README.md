@@ -16,19 +16,31 @@ No plugin-specific avatar database is involved. The profile owns its face; the p
 
 ## Install
 
+### One-click install
+
 [Install Faceful Hermes in Hermes Desktop](hermes://plugin/install?repo=nchursin/faceful-hermes)
 
-The link opens Hermes' confirmation dialog; it does not install code silently.
+The link opens Hermes' confirmation dialog; it does not install code silently. If your browser does not open custom links, paste this URI into a browser address bar or use the manual method below:
 
-Or install it manually in Hermes Desktop:
+```text
+hermes://plugin/install?repo=nchursin/faceful-hermes
+```
 
-1. Open **Settings → Plugins**.
-2. Choose **Install from Git**.
-3. Enter `nchursin/faceful-hermes`.
-4. Enable **Faceful Hermes** if it is not already enabled.
-5. Open **Faces** from the sidebar or command palette.
+### Manual install
 
-Hermes can also load the repository's root `plugin.js` directly as a disk plugin. See the official [Desktop Plugin SDK documentation](https://hermes-agent.nousresearch.com/docs/developer-guide/desktop-plugin-sdk) for manual installation details.
+1. Open **Settings → Plugins → Open plugins folder**.
+2. Open a terminal in that folder.
+3. Clone the repository into a directory named exactly `faceful-hermes`:
+
+   ```bash
+   git clone https://github.com/nchursin/faceful-hermes.git faceful-hermes
+   ```
+
+4. Return to Hermes and choose **Rescan**.
+5. Enable **Faceful Hermes** if it is not already enabled.
+6. Open **Faces** from the sidebar or command palette.
+
+The exact folder name matters because Hermes requires a disk plugin's directory to match its `id`.
 
 ## Compatibility
 
