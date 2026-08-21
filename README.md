@@ -1,91 +1,51 @@
 # Faceful Hermes
 
-Give every Hermes profile a face.
+> [!CAUTION]
+> **Version 0 is disabled. Do not install or enable it.** The avatar UI has not been validated safely across Hermes Desktop's multi-profile and multi-connection topologies. Two incident reports showed profiles disappearing from the Desktop rail. Backend profile files were not deleted, but a plugin must not destabilize the primary navigation merely because the bytes survived.
 
-Faceful Hermes is a single-file plugin for [Hermes Desktop](https://hermes-agent.nousresearch.com/docs/user-guide/desktop). It adds a **Faces** page where you can assign, replace, or remove a profile avatar — including the `default` profile.
+Faceful Hermes is an experimental Hermes Desktop plugin intended to assign a canonical server-backed avatar to each Hermes profile, including `default`.
 
-> [!WARNING]
-> **Version 0 — experimental software.** Not every Hermes Desktop version, profile layout, remote backend, or multi-connection topology has been tested. Back up your Hermes home before trying it. The plugin installs disabled by default; enable it only after reading this warning. If profiles disappear from the Desktop rail, disable Faceful Hermes and restart Desktop. Do not delete profile directories or run cleanup commands.
+## Current status
 
-## What it does
+The public `main` branch is a fail-safe no-op:
 
-- lists profiles reported by the currently active Hermes backend, including `default`;
-- uploads PNG, JPEG, or WebP images up to 2 MB;
-- stores each avatar in the profile's canonical server-side `assets/` directory through `profiles.set_asset`;
-- makes the avatar available to every client and Hermes surface that reads `profiles.get_asset`.
+- disabled by default;
+- registers no route, sidebar item, or command;
+- performs no gateway RPC;
+- does not read or write profile assets.
 
-No plugin-specific avatar database is involved. The profile owns its face; the plugin is merely the control surface.
+The functional prototype is intentionally not exposed while the required SDK contract is unsafe or incomplete.
 
-## Install
+## Why version 0 was disabled
 
-### One-click install
+The prototype tried two Hermes APIs:
 
-[Install Faceful Hermes in Hermes Desktop](hermes://plugin/install?repo=nchursin/faceful-hermes)
+1. `host.profileRoutes()` can call `refreshProfiles()` and overwrite Desktop's shared profile roster. In affected topologies this collapses the profile rail even though profile directories remain on disk.
+2. `host.request('profiles.list')` avoids that shared-store mutation, but it enumerates only the currently scoped backend in some multi-profile gateway layouts. It cannot reliably represent every Desktop profile route.
 
-The link opens Hermes' confirmation dialog; it does not install code silently. If your browser does not open custom links, paste this URI into a browser address bar or use the manual method below:
+Falling back from the second API to the first would restore apparent coverage by restoring the original failure mode. That is not compatibility; it is a trap with branching logic.
 
-```text
-hermes://plugin/install?repo=nchursin/faceful-hermes
-```
+Development should resume only after Hermes exposes a side-effect-free route enumeration API, or a native profile-avatar contribution slot, and the complete path is exercised against a real multi-profile Desktop installation.
 
-### Manual install
+## If you installed an earlier version
 
-1. Open **Settings → Plugins → Open plugins folder**.
-2. Open a terminal in that folder.
-3. Clone the repository into a directory named exactly `faceful-hermes`:
+1. Disable **Faceful Hermes** in **Settings → Plugins**.
+2. Restart Hermes Desktop.
+3. Do not delete or recreate profile directories.
+4. Update the checkout with `git pull --ff-only`; the current version is inert.
 
-   ```bash
-   git clone https://github.com/nchursin/faceful-hermes.git faceful-hermes
-   ```
+Canonical avatars written by the prototype live under each profile's `assets/` directory. They are ordinary image files and are not profile definitions.
 
-4. Return to Hermes and choose **Rescan**.
-5. Enable **Faceful Hermes** if it is not already enabled.
-6. Open **Faces** from the sidebar or command palette.
+## Intended future behavior
 
-The exact folder name matters because Hermes requires a disk plugin's directory to match its `id`.
+If the SDK gains a safe contract, Faceful Hermes may return with:
 
-## Change a profile avatar
-
-1. Open **Faces** from the Hermes sidebar. You can also press `⌘K` / `Ctrl+K` and run **Faces: manage profile avatars**.
-2. Find the profile you want to edit. The `default` profile is listed too. Version 0 shows profiles from the currently active backend only.
-3. Select **Choose image** and pick a PNG, JPEG, or WebP file no larger than 2 MB.
-4. Wait for the success notification. The preview updates immediately after Hermes stores the image in that profile's canonical server-side assets.
-
-To change an existing avatar, select **Replace** and choose another image. To return a profile to its generated initial, select **Remove**.
-
-The avatar belongs to the selected profile, not to this plugin's local settings. Other Hermes clients and surfaces that support canonical profile avatars can therefore use the same image.
-
-## Compatibility
-
-Faceful Hermes requires a Hermes Desktop/runtime combination that provides:
-
-- gateway access through `host.request()`;
-- the gateway RPC methods `profiles.get_asset` and `profiles.set_asset`.
-
-These APIs are feature requirements rather than a guessed version number. Hermes moves quickly enough without us adding numerology.
-
-On an older backend, Faces fails closed with a compatibility error. It does **not** fall back to `host.profileRoutes()`, because that SDK path can refresh the shared Desktop profile roster and hide profiles from the rail. Update through **Settings → About → Update now** or run **Update Hermes** from the command palette, restart Desktop, and try again.
-
-## Current Hermes limitation
-
-Hermes already consumes canonical profile avatars in some places, including inter-agent delivery notices. The public Desktop Plugin SDK does **not currently expose a contribution area for the core profile rail/avatar slot**. Faceful Hermes therefore manages the canonical images but does not monkey-patch the profile rail DOM.
-
-Adding avatar rendering to that rail cleanly requires a generic upstream Hermes hook or native core support. DOM mutation would be brittle, unsupported, and likely to break on an unrelated Desktop refactor.
-
-## Development
-
-Requirements: Node.js 22 or newer.
-
-```bash
-npm test
-```
-
-The test harness evaluates the real uncompiled plugin as an ESM module with mocked Hermes SDK imports. It covers profile-route identity, RPC targeting, image validation/conversion, and plugin registration.
-
-## Security
-
-Desktop plugins execute with the authority of the Hermes renderer. Install only code you trust. Faceful Hermes sends image data only to the selected profile's Hermes gateway through the official profile asset RPC.
+- explicit support for `default` and named profiles;
+- PNG, JPEG, and WebP uploads up to 2 MB;
+- canonical `profiles.get_asset` / `profiles.set_asset` storage;
+- assign, replace, and remove actions;
+- real Desktop integration tests rather than permissive RPC mocks.
 
 ## License
 
-[MIT](LICENSE)
+MIT — see [LICENSE](LICENSE).
