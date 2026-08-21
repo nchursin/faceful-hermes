@@ -3,27 +3,6 @@ import test from 'node:test'
 
 import { loadPlugin } from './load-plugin.mjs'
 
-test('profile identity includes the connection and source-local profile', async () => {
-  const { namespace } = await loadPlugin()
-
-  assert.equal(namespace.routeIdentity({ connectionId: 'local', profile: 'default' }), 'local\u0000default')
-  assert.equal(namespace.routeIdentity({ connectionId: 'remote', profile: 'default' }), 'remote\u0000default')
-})
-
-test('routes are deduplicated by identity and default sorts first', async () => {
-  const { namespace } = await loadPlugin()
-  const routes = namespace.normalizeRoutes([
-    { connectionId: 'local', profile: 'dixie', targetProfile: 'dixie' },
-    { connectionId: 'local', profile: 'default', targetProfile: 'default' },
-    { connectionId: 'local', profile: 'dixie', targetProfile: 'dixie' },
-    { connectionId: 'remote', profile: 'default', targetProfile: 'default' }
-  ])
-
-  assert.deepEqual(
-    Array.from(routes, route => `${route.connectionId}/${route.profile}`),
-    ['local/default', 'remote/default', 'local/dixie']
-  )
-})
 
 test('avatar validation accepts supported files within the gateway limit', async () => {
   const { namespace } = await loadPlugin()
@@ -33,23 +12,23 @@ test('avatar validation accepts supported files within the gateway limit', async
   assert.match(namespace.avatarValidationError({ size: 100, type: 'image/gif' }), /PNG, JPEG, or WebP/)
 })
 
-test('avatar RPCs use the exact route descriptor and backend target profile', async () => {
+test('avatar RPCs stay on the active gateway and address the selected profile by name', async () => {
   const calls = []
-  const requestProfile = async (...args) => {
+  const request = async (...args) => {
     calls.push(args)
-    return args[1] === 'profiles.get_asset' ? { found: true, data: 'data:image/png;base64,eA==' } : { ok: true }
+    return args[0] === 'profiles.get_asset' ? { found: true, data: 'data:image/png;base64,eA==' } : { ok: true }
   }
-  const { namespace } = await loadPlugin({ host: { requestProfile } })
-  const route = { connectionId: 'ssh-home', profile: 'artist', targetProfile: 'default' }
+  const { namespace } = await loadPlugin({ host: { request } })
+  const profile = { name: 'artist' }
 
-  assert.equal(await namespace.fetchAvatar(route), 'data:image/png;base64,eA==')
-  await namespace.storeAvatar(route, 'data:image/png;base64,eA==')
-  await namespace.removeAvatar(route)
+  assert.equal(await namespace.fetchAvatar(profile), 'data:image/png;base64,eA==')
+  await namespace.storeAvatar(profile, 'data:image/png;base64,eA==')
+  await namespace.removeAvatar(profile)
 
   assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
-    [route, 'profiles.get_asset', { asset: 'avatar', name: 'default' }],
-    [route, 'profiles.set_asset', { asset: 'avatar', data: 'data:image/png;base64,eA==', name: 'default' }],
-    [route, 'profiles.set_asset', { asset: 'avatar', clear: true, name: 'default' }]
+    ['profiles.get_asset', { asset: 'avatar', name: 'artist' }],
+    ['profiles.set_asset', { asset: 'avatar', data: 'data:image/png;base64,eA==', name: 'artist' }],
+    ['profiles.set_asset', { asset: 'avatar', clear: true, name: 'artist' }]
   ])
 })
 
@@ -65,6 +44,36 @@ test('file bytes are converted to a data URL without changing the MIME type', as
   assert.equal(await namespace.readAvatarDataUrl(file), 'data:image/webp;base64,eA==')
 })
 
+test('loading faces never calls profileRoutes or mutates the Desktop roster path', async () => {
+  let profileRoutesCalls = 0
+  const requests = []
+  const { namespace } = await loadPlugin({
+    host: {
+      async profileRoutes() {
+        profileRoutesCalls += 1
+        return []
+      },
+      async request(method, params) {
+        requests.push([method, params])
+        if (method === 'profiles.list') {
+          return { profiles: [{ name: 'default' }, { name: 'dixie' }] }
+        }
+        return { found: false }
+      }
+    }
+  })
+
+  const faces = await namespace.loadProfileFaces()
+
+  assert.equal(profileRoutesCalls, 0)
+  assert.deepEqual(Array.from(faces, face => face.name), ['default', 'dixie'])
+  assert.deepEqual(JSON.parse(JSON.stringify(requests)), [
+    ['profiles.list', { include_sessions: false }],
+    ['profiles.get_asset', { asset: 'avatar', name: 'default' }],
+    ['profiles.get_asset', { asset: 'avatar', name: 'dixie' }]
+  ])
+})
+
 test('plugin registers a Faces page, sidebar row, and command', async () => {
   const { namespace } = await loadPlugin()
   const contributions = []
@@ -74,6 +83,7 @@ test('plugin registers a Faces page, sidebar row, and command', async () => {
     }
   }
 
+  assert.equal(namespace.default.defaultEnabled, false)
   namespace.default.register(ctx)
 
   assert.deepEqual(

@@ -4,10 +4,12 @@ Give every Hermes profile a face.
 
 Faceful Hermes is a single-file plugin for [Hermes Desktop](https://hermes-agent.nousresearch.com/docs/user-guide/desktop). It adds a **Faces** page where you can assign, replace, or remove a profile avatar — including the `default` profile.
 
+> [!WARNING]
+> **Version 0 — experimental software.** Not every Hermes Desktop version, profile layout, remote backend, or multi-connection topology has been tested. Back up your Hermes home before trying it. The plugin installs disabled by default; enable it only after reading this warning. If profiles disappear from the Desktop rail, disable Faceful Hermes and restart Desktop. Do not delete profile directories or run cleanup commands.
+
 ## What it does
 
-- lists every profile route exposed by the current Hermes Desktop connection registry;
-- keeps profiles with the same name on different connections distinct;
+- lists profiles reported by the currently active Hermes backend, including `default`;
 - uploads PNG, JPEG, or WebP images up to 2 MB;
 - stores each avatar in the profile's canonical server-side `assets/` directory through `profiles.set_asset`;
 - makes the avatar available to every client and Hermes surface that reads `profiles.get_asset`.
@@ -45,7 +47,7 @@ The exact folder name matters because Hermes requires a disk plugin's directory 
 ## Change a profile avatar
 
 1. Open **Faces** from the Hermes sidebar. You can also press `⌘K` / `Ctrl+K` and run **Faces: manage profile avatars**.
-2. Find the profile you want to edit. The `default` profile is listed too. If profiles with the same name come from different connections, use the connection label below the name to choose the right one.
+2. Find the profile you want to edit. The `default` profile is listed too. Version 0 shows profiles from the currently active backend only.
 3. Select **Choose image** and pick a PNG, JPEG, or WebP file no larger than 2 MB.
 4. Wait for the success notification. The preview updates immediately after Hermes stores the image in that profile's canonical server-side assets.
 
@@ -57,8 +59,7 @@ The avatar belongs to the selected profile, not to this plugin's local settings.
 
 Faceful Hermes requires a Hermes Desktop/runtime combination that provides:
 
-- `host.profileRoutes()`;
-- registry-routed `host.requestProfile()`;
+- gateway access through `host.request()`;
 - the gateway RPC methods `profiles.get_asset` and `profiles.set_asset`.
 
 These APIs are feature requirements rather than a guessed version number. Hermes moves quickly enough without us adding numerology.

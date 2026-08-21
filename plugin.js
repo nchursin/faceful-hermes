@@ -1,26 +1,22 @@
 import { Codicon, host, PALETTE_AREA, ROUTES_AREA, SIDEBAR_NAV_AREA } from '@hermes/plugin-sdk'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
 const SUPPORTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const MAX_AVATAR_BYTES = 2_000_000
 
-export function routeIdentity(route) {
-  return `${String(route?.connectionId || 'local')}\u0000${String(route?.profile || 'default')}`
-}
-
-export function normalizeRoutes(routes) {
+function normalizeProfiles(profiles) {
   const unique = new Map()
 
-  for (const route of routes || []) {
-    unique.set(routeIdentity(route), route)
+  for (const profile of profiles || []) {
+    if (profile?.name) unique.set(profile.name, profile)
   }
 
   return Array.from(unique.values()).sort((left, right) => {
-    const leftDefault = left.profile === 'default' ? 0 : 1
-    const rightDefault = right.profile === 'default' ? 0 : 1
+    const leftDefault = left.name === 'default' ? 0 : 1
+    const rightDefault = right.name === 'default' ? 0 : 1
 
-    return leftDefault - rightDefault || left.profile.localeCompare(right.profile) || left.connectionId.localeCompare(right.connectionId)
+    return leftDefault - rightDefault || left.name.localeCompare(right.name)
   })
 }
 
@@ -35,32 +31,32 @@ export function avatarValidationError(file) {
   return null
 }
 
-function assetProfile(route) {
-  return String(route?.targetProfile || route?.profile || 'default')
+function profileName(profile) {
+  return String(profile?.name || profile || 'default')
 }
 
-export async function fetchAvatar(route) {
-  const result = await host.requestProfile(route, 'profiles.get_asset', {
+export async function fetchAvatar(profile) {
+  const result = await host.request('profiles.get_asset', {
     asset: 'avatar',
-    name: assetProfile(route)
+    name: profileName(profile)
   })
 
   return result?.found && result.data ? result.data : null
 }
 
-export async function storeAvatar(route, data) {
-  return host.requestProfile(route, 'profiles.set_asset', {
+export async function storeAvatar(profile, data) {
+  return host.request('profiles.set_asset', {
     asset: 'avatar',
     data,
-    name: assetProfile(route)
+    name: profileName(profile)
   })
 }
 
-export async function removeAvatar(route) {
-  return host.requestProfile(route, 'profiles.set_asset', {
+export async function removeAvatar(profile) {
+  return host.request('profiles.set_asset', {
     asset: 'avatar',
     clear: true,
-    name: assetProfile(route)
+    name: profileName(profile)
   })
 }
 
@@ -75,14 +71,29 @@ export async function readAvatarDataUrl(file) {
   return `data:${file.type};base64,${btoa(chunks.join(''))}`
 }
 
+export async function loadProfileFaces() {
+  const result = await host.request('profiles.list', { include_sessions: false })
+  const profiles = normalizeProfiles(result?.profiles)
+
+  return Promise.all(
+    profiles.map(async profile => {
+      try {
+        return { ...profile, avatar: await fetchAvatar(profile) }
+      } catch {
+        return { ...profile, avatar: null }
+      }
+    })
+  )
+}
+
 function fallbackInitial(profile) {
   return String(profile || '?').trim().slice(0, 1).toUpperCase() || '?'
 }
 
-function ProfileFace({ avatar, duplicateName, onAvatarChange, route }) {
+function ProfileFace({ avatar, onAvatarChange, profile }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const identity = routeIdentity(route)
+  const name = profile.name
 
   const choose = async event => {
     const file = event.currentTarget.files?.[0]
@@ -101,13 +112,13 @@ function ProfileFace({ avatar, duplicateName, onAvatarChange, route }) {
 
     try {
       const data = await readAvatarDataUrl(file)
-      await storeAvatar(route, data)
-      onAvatarChange(identity, data)
-      host.notify({ kind: 'success', message: `${route.profile} has a new face.` })
+      await storeAvatar(profile, data)
+      onAvatarChange(name, data)
+      host.notify({ kind: 'success', message: `${name} has a new face.` })
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause)
       setError(message)
-      host.notify({ kind: 'error', message: `Could not update ${route.profile}: ${message}` })
+      host.notify({ kind: 'error', message: `Could not update ${name}: ${message}` })
     } finally {
       setBusy(false)
     }
@@ -118,13 +129,13 @@ function ProfileFace({ avatar, duplicateName, onAvatarChange, route }) {
     setError('')
 
     try {
-      await removeAvatar(route)
-      onAvatarChange(identity, null)
-      host.notify({ kind: 'success', message: `${route.profile} is faceless again.` })
+      await removeAvatar(profile)
+      onAvatarChange(name, null)
+      host.notify({ kind: 'success', message: `${name} is faceless again.` })
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause)
       setError(message)
-      host.notify({ kind: 'error', message: `Could not clear ${route.profile}: ${message}` })
+      host.notify({ kind: 'error', message: `Could not clear ${name}: ${message}` })
     } finally {
       setBusy(false)
     }
@@ -135,23 +146,23 @@ function ProfileFace({ avatar, duplicateName, onAvatarChange, route }) {
     children: [
       avatar
         ? jsx('img', {
-            alt: `${route.profile} avatar`,
+            alt: `${name} avatar`,
             className: 'size-16 shrink-0 rounded-full object-cover',
             src: avatar
           })
         : jsx('div', {
-            'aria-label': `${route.profile} has no avatar`,
+            'aria-label': `${name} has no avatar`,
             className:
               'grid size-16 shrink-0 place-items-center rounded-full border border-(--ui-stroke-secondary) text-xl font-medium text-(--ui-text-secondary)',
-            children: fallbackInitial(route.profile)
+            children: fallbackInitial(name)
           }),
       jsxs('div', {
         className: 'min-w-0 flex-1',
         children: [
-          jsx('div', { className: 'truncate text-sm font-medium', children: route.profile }),
+          jsx('div', { className: 'truncate text-sm font-medium', children: profile.display_name || name }),
           jsx('div', {
             className: 'mt-0.5 truncate text-xs text-(--ui-text-tertiary)',
-            children: duplicateName ? `${route.mode || 'connection'} · ${route.connectionId}` : route.mode || 'local'
+            children: profile.display_name && profile.display_name !== name ? name : 'active backend'
           }),
           error ? jsx('div', { className: 'mt-2 text-xs text-(--ui-danger)', children: error }) : null
         ]
@@ -191,7 +202,7 @@ function ProfileFace({ avatar, duplicateName, onAvatarChange, route }) {
 }
 
 function FacesPage() {
-  const [routes, setRoutes] = useState([])
+  const [profiles, setProfiles] = useState([])
   const [avatars, setAvatars] = useState({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -204,19 +215,11 @@ function FacesPage() {
       setError('')
 
       try {
-        const nextRoutes = normalizeRoutes(await host.profileRoutes())
-        const entries = await Promise.all(
-          nextRoutes.map(async route => {
-            try {
-              return [routeIdentity(route), await fetchAvatar(route)]
-            } catch {
-              return [routeIdentity(route), null]
-            }
-          })
-        )
+        const nextProfiles = await loadProfileFaces()
+        const entries = nextProfiles.map(profile => [profile.name, profile.avatar])
 
         if (live) {
-          setRoutes(nextRoutes)
+          setProfiles(nextProfiles)
           setAvatars(Object.fromEntries(entries))
         }
       } catch (cause) {
@@ -233,14 +236,8 @@ function FacesPage() {
     }
   }, [])
 
-  const duplicateNames = useMemo(() => {
-    const counts = new Map()
-    for (const route of routes) counts.set(route.profile, (counts.get(route.profile) || 0) + 1)
-    return counts
-  }, [routes])
-
-  const onAvatarChange = (identity, data) => {
-    setAvatars(current => ({ ...current, [identity]: data }))
+  const onAvatarChange = (name, data) => {
+    setAvatars(current => ({ ...current, [name]: data }))
   }
 
   return jsxs('div', {
@@ -271,17 +268,16 @@ function FacesPage() {
                   jsx('div', { className: 'mt-1 text-sm text-(--ui-text-tertiary)', children: error })
                 ]
               })
-            : routes.length === 0
-              ? jsx('div', { className: 'text-sm text-(--ui-text-tertiary)', children: 'No profile routes are available.' })
+            : profiles.length === 0
+              ? jsx('div', { className: 'text-sm text-(--ui-text-tertiary)', children: 'No profiles are available.' })
               : jsx('div', {
                   className: 'grid gap-3 xl:grid-cols-2',
-                  children: routes.map(route =>
+                  children: profiles.map(profile =>
                     jsx(ProfileFace, {
-                      avatar: avatars[routeIdentity(route)] || null,
-                      duplicateName: (duplicateNames.get(route.profile) || 0) > 1,
+                      avatar: avatars[profile.name] || null,
                       onAvatarChange,
-                      route
-                    }, routeIdentity(route))
+                      profile
+                    }, profile.name)
                   )
                 })
       })
@@ -292,7 +288,8 @@ function FacesPage() {
 const plugin = {
   id: 'faceful-hermes',
   name: 'Faceful Hermes',
-  description: 'Assign a server-backed avatar to every Hermes profile, including default.',
+  description: 'Experimental: assign server-backed avatars to profiles in the active Hermes backend.',
+  defaultEnabled: false,
   register(ctx) {
     ctx.registerMany([
       {
