@@ -1,0 +1,13 @@
+{
+  "name": "faceful-hermes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Give every Hermes profile a face.",
+  "scripts": {
+    "test": "node --experimental-vm-modules --test"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
